@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Crop Recommendation System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Nunito+Sans:wght@300;400;600;700&display=swap" rel="stylesheet" />
+<style>
+/* ── Reset & Variables ───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --soil:      #6b4226;
+  --leaf:      #2e6b34;
+  --leaf-lt:   #4a9655;
+  --seedling:  #a8d5a2;
+  --straw:     #e8d9a0;
+  --cream:     #faf7ef;
+  --sand:      #f0e9d6;
+  --bark:      #3d2b1f;
+  --sky:       #d4eaf7;
+  --mist:      rgba(255,255,255,0.65);
+  --shadow:    0 4px 24px rgba(45,90,39,0.12);
+  --radius:    14px;
+  --font-head: 'DM Serif Display', serif;
+  --font-body: 'Nunito Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--cream);
+  color: var(--bark);
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse 80% 60% at 10% 0%, #d8edd9 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 90% 100%, #e8d9a0 0%, transparent 55%);
+}
+
+/* ── Header ──────────────────────────────────────────────────────────── */
+header {
+  background: linear-gradient(135deg, var(--leaf) 0%, #1e4a23 100%);
+  color: white;
+  padding: 2.5rem 2rem 2rem;
+  position: relative;
+  overflow: hidden;
+}
+header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Ccircle cx='30' cy='30' r='1.5' fill='white' opacity='.06'/%3E%3Ccircle cx='0' cy='0' r='1' fill='white' opacity='.04'/%3E%3Ccircle cx='60' cy='60' r='1' fill='white' opacity='.04'/%3E%3C/svg%3E") repeat;
+}
+.header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+.header-badge {
+  display: inline-block;
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 100px;
+  padding: 0.25rem 1rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 0.9rem;
+  color: var(--straw);
+}
+header h1 {
+  font-family: var(--font-head);
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 400;
+  line-height: 1.1;
+  margin-bottom: 0.6rem;
+}
+header h1 span { color: var(--straw); font-style: italic; }
+header p {
+  opacity: 0.75;
+  font-size: 1.05rem;
+  font-weight: 300;
+  max-width: 540px;
+}
+
+/* ── Loading overlay ─────────────────────────────────────────────────── */
+#loading-screen {
+  position: fixed; inset: 0; z-index: 999;
+  background: var(--cream);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 1rem;
+  transition: opacity .4s;
+}
+#loading-screen.hidden { opacity: 0; pointer-events: none; }
+.loader-ring {
+  width: 52px; height: 52px;
+  border: 3px solid var(--seedling);
+  border-top-color: var(--leaf);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading-screen p { font-size: 0.9rem; color: var(--leaf); font-weight: 600; letter-spacing: .06em; }
+
+/* ── Main layout ─────────────────────────────────────────────────────── */
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+/* ── Section cards ───────────────────────────────────────────────────── */
+.section-card {
+  background: white;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+  transition: box-shadow .2s;
+}
+.section-card:hover { box-shadow: 0 6px 32px rgba(45,90,39,0.17); }
+
+.section-title {
+  display: flex; align-items: center; gap: 0.7rem;
+  padding: 1rem 1.5rem;
+  background: linear-gradient(90deg, #f0f7f0, #fff);
+  border-bottom: 1px solid #e8f0e8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--leaf);
+}
+.section-icon {
+  width: 28px; height: 28px;
+  background: var(--leaf);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.85rem;
+}
+
+.inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0;
+}
+
+/* ── Individual input cell ───────────────────────────────────────────── */
+.input-cell {
+  padding: 1.2rem 1.5rem;
+  border-right: 1px solid #f0f0ec;
+  border-bottom: 1px solid #f0f0ec;
+  transition: background .15s;
+}
+.input-cell:hover { background: #f9fdf9; }
+
+.input-cell label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #5a7055;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+/* Slider */
+.slider-wrap { display: flex; flex-direction: column; gap: 0.3rem; }
+.slider-value-row { display: flex; justify-content: space-between; align-items: center; }
+.slider-current {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--leaf);
+  background: #edf6ed;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+}
+.slider-minmax {
+  font-size: 0.68rem;
+  color: #aab8aa;
+  font-family: var(--font-mono);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(to right, var(--leaf) 0%, var(--leaf) var(--pct, 50%), #d8e8d8 var(--pct, 50%), #d8e8d8 100%);
+  border-radius: 4px;
+  outline: none;
+  margin: 0.2rem 0;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--leaf);
+  border: 2px solid white;
+  box-shadow: 0 1px 6px rgba(46,107,52,.35);
+  cursor: pointer;
+  transition: transform .1s;
+}
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+input[type="range"]::-moz-range-thumb {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--leaf);
+  border: 2px solid white;
+  cursor: pointer;
+}
+
+/* Select */
+select {
+  width: 100%;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid #d8e8d8;
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  color: var(--bark);
+  background: white;
+  cursor: pointer;
+  outline: none;
+  transition: border-color .2s;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%232e6b34' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+}
+select:focus { border-color: var(--leaf); box-shadow: 0 0 0 3px rgba(46,107,52,.12); }
+
+/* ── Predict button ──────────────────────────────────────────────────── */
+.predict-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 2rem 0;
+}
+#predict-btn {
+  position: relative;
+  background: linear-gradient(135deg, var(--leaf), #1e4a23);
+  color: white;
+  border: none;
+  border-radius: 50px;
+  padding: 1rem 3.5rem;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(46,107,52,.35);
+  transition: transform .15s, box-shadow .15s;
+  overflow: hidden;
+}
+#predict-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,0);
+  transition: background .15s;
+}
+#predict-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(46,107,52,.45); }
+#predict-btn:hover::after { background: rgba(255,255,255,0.07); }
+#predict-btn:active { transform: translateY(0); }
+#predict-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.btn-spinner {
+  display: none;
+  width: 18px; height: 18px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  vertical-align: middle;
+  margin-right: 0.5rem;
+}
+#predict-btn.loading .btn-spinner { display: inline-block; }
+
+/* ── Results ─────────────────────────────────────────────────────────── */
+#results {
+  display: none;
+  animation: slideUp .4s ease;
+}
+@keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+.result-hero {
+  background: linear-gradient(135deg, var(--leaf) 0%, #1c4221 100%);
+  border-radius: var(--radius);
+  padding: 2.5rem 2rem;
+  text-align: center;
+  color: white;
+  margin-bottom: 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+.result-hero::before {
+  content: '';
+  position: absolute;
+  top: -40%; right: -10%;
+  width: 300px; height: 300px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 50%;
+}
+.result-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.65;
+  margin-bottom: 0.5rem;
+}
+.result-crop {
+  font-family: var(--font-head);
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-weight: 400;
+  margin-bottom: 0.4rem;
+}
+.result-conf {
+  font-size: 1rem;
+  opacity: 0.75;
+}
+.conf-pill {
+  display: inline-block;
+  background: rgba(255,255,255,0.2);
+  border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 100px;
+  padding: 0.25rem 1.1rem;
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 500;
+  margin-top: 0.5rem;
+}
+
+/* Prob table */
+.prob-panel {
+  background: white;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.prob-panel-head {
+  padding: 1rem 1.5rem;
+  background: linear-gradient(90deg, #f0f7f0, #fff);
+  border-bottom: 1px solid #e8f0e8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--leaf);
+}
+.prob-list { padding: 0.75rem 1.5rem 1rem; }
+
+.prob-row {
+  display: grid;
+  grid-template-columns: 1fr 80px 120px;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #f4f4f0;
+}
+.prob-row:last-child { border-bottom: none; }
+.prob-row.winner { background: #f2faf3; margin: 0 -1.5rem; padding: 0.6rem 1.5rem; border-radius: 8px; }
+.prob-name { font-size: 0.9rem; font-weight: 600; }
+.prob-name.winner-name { color: var(--leaf); }
+.prob-pct {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  text-align: right;
+  color: #7a957a;
+}
+.prob-pct.winner-pct { color: var(--leaf); font-weight: 600; }
+.prob-bar-bg {
+  height: 6px;
+  background: #edf0ed;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.prob-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--seedling), var(--leaf));
+  border-radius: 6px;
+  transition: width .6s ease;
+}
+.prob-bar-fill.winner-bar { background: linear-gradient(90deg, var(--leaf-lt), #1a4020); }
+
+.winner-crown { color: #f5c842; margin-right: 0.3rem; }
+
+/* Error toast */
+#error-toast {
+  display: none;
+  background: #fff0f0;
+  border: 1px solid #ffa0a0;
+  color: #c0392b;
+  border-radius: 10px;
+  padding: 0.9rem 1.4rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .inputs-grid { grid-template-columns: 1fr 1fr; }
+  .prob-row { grid-template-columns: 1fr 60px; }
+  .prob-bar-bg { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Loading screen -->
+<div id="loading-screen">
+  <div class="loader-ring"></div>
+  <p>Initialising model…</p>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="header-inner">
+    <div class="header-badge">🌱 Research Tool</div>
+    <h1>Crop <span>Recommendation</span> System</h1>
+    <p>Adjust soil composition and seasonal climate parameters, then run the model to find the best-fit crop.</p>
+  </div>
+</header>
+
+<main>
+
+  <div id="error-toast"></div>
+
+  <!-- Sections rendered by JS -->
+  <div id="form-root"></div>
+
+  <!-- Predict -->
+  <div class="predict-wrap">
+    <button id="predict-btn" disabled>
+      <span class="btn-spinner"></span>
+      🌱 Predict Recommended Crop
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="result-hero">
+      <div class="result-eyebrow">Recommended Crop</div>
+      <div class="result-crop" id="res-crop">—</div>
+      <div class="result-conf">Model confidence</div>
+      <div class="conf-pill" id="res-conf">—</div>
+    </div>
+
+    <div class="prob-panel">
+      <div class="prob-panel-head">📊 Prediction Probabilities — All Classes</div>
+      <div class="prob-list" id="prob-list"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* ────────────────────────────────────────────────────────────────────────────
+   State
+──────────────────────────────────────────────────────────────────────────── */
+let featureOrder = [];
+let featureRanges = {};
+let featureLabels = {};
+let soilCategories = [];
+const values = {};
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Sections grouping (visual only)
+──────────────────────────────────────────────────────────────────────────── */
+const SECTIONS = [
+  { title: "🪨 Soil Properties",       icon: "🪨", keys: ["Soilcolor","Ph","K","P","N","Zn","S"] },
+  { title: "💧 Humidity (Seasonal)",   icon: "💧", keys: ["QV2M-W","QV2M-Sp","QV2M-Su","QV2M-Au"] },
+  { title: "🌡️ Max Temperature",       icon: "🌡️", keys: ["T2M_MAX-W","T2M_MAX-Sp","T2M_MAX-Su","T2M_MAX-Au"] },
+  { title: "❄️ Min Temperature",       icon: "❄️", keys: ["T2M_MIN-W","T2M_MIN-Sp","T2M_MIN-Su","T2M_MIN-Au"] },
+  { title: "🌧️ Precipitation (mm/day)",icon: "🌧️", keys: ["PRECTOTCORR-W","PRECTOTCORR-Sp","PRECTOTCORR-Su","PRECTOTCORR-Au"] },
+  { title: "🌬️ Wind, Cloud & Pressure",icon: "🌬️", keys: ["WD10M","GWETTOP","CLOUD_AMT","WS2M_RANGE","PS"] },
+];
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Bootstrap
+──────────────────────────────────────────────────────────────────────────── */
+async function init() {
+  try {
+    const res = await fetch("/api/features");
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+
+    featureOrder    = data.feature_order;
+    featureRanges   = data.feature_ranges;
+    featureLabels   = data.feature_labels;
+    soilCategories  = data.soil_categories;
+
+    // Default values
+    featureOrder.forEach(k => {
+      if (k === "Soilcolor") values[k] = soilCategories[0];
+      else values[k] = featureRanges[k].mean;
+    });
+
+    buildForm();
+    document.getElementById("predict-btn").disabled = false;
+  } catch(e) {
+    showError("Could not load model metadata: " + e.message);
+  } finally {
+    const ls = document.getElementById("loading-screen");
+    ls.classList.add("hidden");
+    setTimeout(() => ls.remove(), 500);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Build form
+──────────────────────────────────────────────────────────────────────────── */
+function buildForm() {
+  const root = document.getElementById("form-root");
+  SECTIONS.forEach(sec => {
+    const card = document.createElement("div");
+    card.className = "section-card";
+    card.innerHTML = `
+      <div class="section-title">
+        <div class="section-icon">${sec.icon}</div>
+        ${sec.title}
+      </div>
+      <div class="inputs-grid" id="grid-${slugify(sec.title)}"></div>
+    `;
+    root.appendChild(card);
+
+    const grid = card.querySelector(".inputs-grid");
+    sec.keys.forEach(k => {
+      const cell = document.createElement("div");
+      cell.className = "input-cell";
+
+      if (k === "Soilcolor") {
+        const label = featureLabels[k] || k;
+        cell.innerHTML = `
+          <label for="input-${k}">${label}</label>
+          <select id="input-${k}">
+            ${soilCategories.map(c => `<option value="${c}" ${c === values[k] ? "selected" : ""}>${c}</option>`).join("")}
+          </select>
+        `;
+        cell.querySelector("select").addEventListener("change", e => { values[k] = e.target.value; });
+      } else {
+        const r = featureRanges[k];
+        const label = r.label || featureLabels[k] || k;
+        const step  = deriveStep(r.min, r.max);
+        const pct   = ((r.mean - r.min) / (r.max - r.min) * 100).toFixed(1);
+        cell.innerHTML = `
+          <label for="input-${k}">${label}</label>
+          <div class="slider-wrap">
+            <div class="slider-value-row">
+              <span class="slider-current" id="val-${slugify(k)}">${r.mean.toFixed(4)}</span>
+              <span class="slider-minmax">${r.min.toFixed(2)} – ${r.max.toFixed(2)}</span>
+            </div>
+            <input type="range" id="input-${k}"
+              min="${r.min}" max="${r.max}" step="${step}"
+              value="${r.mean}"
+              style="--pct:${pct}%"
+            />
+          </div>
+        `;
+        const slider = cell.querySelector("input");
+        const display = cell.querySelector(`#val-${slugify(k)}`);
+        slider.addEventListener("input", e => {
+          const v = parseFloat(e.target.value);
+          values[k] = v;
+          display.textContent = v.toFixed(4);
+          const p = ((v - r.min) / (r.max - r.min) * 100).toFixed(1);
+          slider.style.setProperty("--pct", p + "%");
+        });
+      }
+
+      grid.appendChild(cell);
+    });
+  });
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Predict
+──────────────────────────────────────────────────────────────────────────── */
+document.addEventListener("click", async e => {
+  if (e.target.id !== "predict-btn" && !e.target.closest("#predict-btn")) return;
+  const btn = document.getElementById("predict-btn");
+  btn.disabled = true;
+  btn.classList.add("loading");
+
+  hideError();
+
+  // Build payload: soil_color + 27 numeric features
+  const soilColor = values["Soilcolor"];
+  const numericKeys = featureOrder.filter(k => k !== "Soilcolor");
+  const features = numericKeys.map(k => parseFloat(values[k]));
+
+  try {
+    const res = await fetch("/api/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ soil_color: soilColor, features }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || JSON.stringify(err));
+    }
+    const data = await res.json();
+    renderResults(data);
+  } catch(err) {
+    showError("Prediction failed: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove("loading");
+  }
+});
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Render results
+──────────────────────────────────────────────────────────────────────────── */
+function renderResults({ crop, confidence, probabilities }) {
+  document.getElementById("res-crop").textContent = crop;
+  document.getElementById("res-conf").textContent = confidence.toFixed(2) + "%";
+
+  const list = document.getElementById("prob-list");
+  list.innerHTML = "";
+  probabilities.forEach(({ crop: c, prob }, i) => {
+    const isWinner = c === crop;
+    const row = document.createElement("div");
+    row.className = "prob-row" + (isWinner ? " winner" : "");
+    row.innerHTML = `
+      <div class="prob-name ${isWinner ? "winner-name" : ""}">
+        ${isWinner ? '<span class="winner-crown">👑</span>' : ""}${c}
+      </div>
+      <div class="prob-pct ${isWinner ? "winner-pct" : ""}">${prob.toFixed(2)}%</div>
+      <div class="prob-bar-bg">
+        <div class="prob-bar-fill ${isWinner ? "winner-bar" : ""}" style="width:${Math.max(prob,0.1)}%"></div>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+
+  const results = document.getElementById("results");
+  results.style.display = "block";
+  results.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Helpers
+──────────────────────────────────────────────────────────────────────────── */
+function deriveStep(min, max) {
+  const range = max - min;
+  if (range <= 1)     return 0.001;
+  if (range <= 10)    return 0.01;
+  if (range <= 100)   return 0.1;
+  return 1;
+}
+function slugify(s) { return s.replace(/[^a-zA-Z0-9]/g, "_"); }
+function showError(msg) {
+  const t = document.getElementById("error-toast");
+  t.textContent = "⚠️ " + msg;
+  t.style.display = "block";
+}
+function hideError() {
+  document.getElementById("error-toast").style.display = "none";
+}
+
+init();
+</script>
+</body>
+</html>
